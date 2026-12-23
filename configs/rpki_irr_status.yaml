@@ -10,6 +10,6 @@ query: |
   WHERE tag_rpki.label STARTS WITH 'RPKI'
   OPTIONAL MATCH (pfx:Prefix)-[cirr:CATEGORIZED {reference_name:'ihr.rov'}]-(tag_irr:Tag)
   WHERE  tag_irr.label STARTS WITH 'IRR' AND crpki.originasn_id = cirr.originasn_id
-  RETURN pfx.prefix AS prefix, crpki.originasn_id AS origin_asn, tag_rpki.label AS rpki_status, tag_irr.label AS irr_status
+  RETURN DISTINCT pfx.prefix AS prefix, crpki.originasn_id AS origin_asn, tag_rpki.label AS rpki_status, tag_irr.label AS irr_status
 
 output_fname: rpki_irr_status.csv
