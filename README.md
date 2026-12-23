@@ -18,3 +18,10 @@ the name of your configuration file):
 uv run download.py configs/as_name_country_rir.yaml
 ```
 
+
+Credentials can be omitted from the configuration file and given with the
+`IYP_USERNAME` and `IYP_PASSWORD` environment variables instead. If neither is
+set, the connection is made without authentication.
+
+Results are saved as CSV. Lists (e.g. from `collect()`) are written in a single
+cell with values separated by `|`.

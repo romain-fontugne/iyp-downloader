@@ -1,36 +1,51 @@
 import argparse
 import csv
-from neo4j import GraphDatabase
+import os
+
+from neo4j import GraphDatabase, READ_ACCESS
 import yaml
 
+# Separator used to write list values (e.g. from collect()) in a single CSV cell
+LIST_SEPARATOR = '|'
 
-def run_query_and_export_to_csv(uri: str, user: str, password: str, query: str, csv_path: str) -> None:
-    driver = GraphDatabase.driver(uri, auth=(user, password))
 
-    with driver.session() as session:
-        # Query IYP
-        result = session.run(query)
+def format_value(value):
+    """Join lists into a single string, leave other values untouched."""
+    if isinstance(value, list):
+        return LIST_SEPARATOR.join(str(item) for item in value)
+    return value
 
-        # Fetch records
-        records = result.data()
 
-        if not records:
-            print("No data returned by query.")
-            return
+def run_query_and_export_to_csv(uri: str, user: str | None, password: str | None,
+                                query: str, csv_path: str) -> None:
+    auth = (user, password or '') if user else None
+    # Write to a temporary file first, so a failure never leaves a partial CSV
+    tmp_path = f'{csv_path}.tmp'
 
-        # Extract column names from keys of the first record
-        column_names = records[0].keys()
+    with GraphDatabase.driver(uri, auth=auth) as driver:
+        with driver.session(default_access_mode=READ_ACCESS) as session:
+            # Query IYP
+            result = session.run(query)
+            column_names = result.keys()
 
-        # Write to CSV
-        with open(csv_path, mode='w', newline='', encoding='utf-8') as file:
-            writer = csv.DictWriter(file, fieldnames=column_names)
-            writer.writeheader()
-            for row in records:
-                writer.writerow(row)
+            # Stream records to the CSV
+            count = 0
+            try:
+                with open(tmp_path, mode='w', newline='', encoding='utf-8') as file:
+                    writer = csv.writer(file)
+                    writer.writerow(column_names)
+                    for record in result:
+                        writer.writerow([format_value(value) for value in record.values()])
+                        count += 1
+                os.replace(tmp_path, csv_path)
+            except BaseException:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+                raise
 
-        print(f"Query results saved to {csv_path}")
-
-    driver.close()
+    if count == 0:
+        print("Warning: no data returned by query.")
+    print(f"{count} rows saved to {csv_path}")
 
 
 if __name__ == '__main__':
@@ -42,13 +57,14 @@ if __name__ == '__main__':
     args = parser.parse_args()
 
     # Open and read the configuration YAML file
-    with open(args.configuration_file, 'r') as file:
+    with open(args.configuration_file, 'r', encoding='utf-8') as file:
         config = yaml.safe_load(file)
 
-    # Fetch all parameters
+    # Fetch all parameters. Credentials are optional and can also be given with
+    # environment variables.
     uri = config['iyp']['server']
-    username = config['iyp']['username']
-    password = config['iyp']['password']
+    username = config['iyp'].get('username') or os.environ.get('IYP_USERNAME')
+    password = config['iyp'].get('password') or os.environ.get('IYP_PASSWORD')
     query = config['query']
     output = config['output_fname']
 

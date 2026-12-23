@@ -1,9 +1,9 @@
 [project]
 name = "iyp-downloader"
 version = "0.1.0"
-description = "Add your description here"
+description = "Query the Internet Yellow Pages (IYP) and save results to a CSV file"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.10"
 dependencies = [
     "neo4j>=6.1.0",
     "pyyaml>=6.0.3",
