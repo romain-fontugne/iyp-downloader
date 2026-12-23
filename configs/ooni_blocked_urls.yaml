@@ -1,0 +1,13 @@
+# Neo4j connection details
+iyp:
+  server: bolt://localhost:7687
+  username: neo4j
+  password: password
+
+# URLs confirmed as blocked by OONI, and the countries blocking them
+query: |
+  MATCH (:AS)-[r:CENSORED]-(u:URL)
+  WHERE r.total_count > 4 AND r.percentage_confirmed > 80
+  RETURN u.url AS url, collect(DISTINCT r.country_code) AS country_codes
+
+output_fname: ooni_blocked_urls.csv
